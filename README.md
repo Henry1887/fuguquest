@@ -80,6 +80,10 @@ fuguquest -t targets/<name>.json --adb-root
 Transient (RAM-only): a reboot fully clears it. Existing shells stay uid 2000; only shells forked
 after the patch are root.
 
+### `--ksu /path/to/ksud` — Run ksud instead of Magisk
+Run `/path/to/ksud late-load --kmi quest3su`. \
+**Attention**: You should use [patched ksud](https://github.com/ghitori/quest3su_kernel_module).
+
 ### Merged flow (Quest Pro 4.19 / Quest 2 / Quest 3S)
 The merged carrier does everything in one module load: `build_credmod` diff-patches the carrier into
 `enforcing=0 + status-page-sync + cred-patch`, loaded **once** → Permissive **and** root together.
