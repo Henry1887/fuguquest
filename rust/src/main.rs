@@ -33,6 +33,7 @@ usage: fuguquest -t targets/<name>.json [options]
   --leave-disabled      revert code poisons (shell, no reboot), keep Permissive (for post-ex)
   --postex              after Permissive: root via insmod_sh -> Singularity Magisk -> setenforce 1
   --adb-root            no Magisk: cred-patch adbd to uid0+caps+kernel ctx, leave Permissive
+  --ksud <path>         run device-side ksud late-load --kmi quest3su as root
   --skip-magisk         post-ex without the Magisk step
   --verify-root         use su to confirm poison/module (validation only)
   --settle <sec>        ctor settle after restart, seconds (fractional ok, e.g. 0.5; default 0.3)
@@ -49,6 +50,7 @@ fn run_cli(a: &[String]) {
     let mut device: Option<String> = None;
     let mut cleanup = Cleanup::Reboot;
     let mut skip_magisk = false;
+    let mut ksud: Option<String> = None;
     let mut verify_root = false;
     let mut settle_ms: u64 = 300;
     let mut local = false;
@@ -61,6 +63,7 @@ fn run_cli(a: &[String]) {
             "--leave-disabled" => cleanup = Cleanup::LeaveDisabled,
             "--postex" => cleanup = Cleanup::Postex,
             "--adb-root" => cleanup = Cleanup::AdbRoot,
+            "--ksud" => { i += 1; ksud = Some(a.get(i).unwrap_or_else(|| die("missing ksud path")).clone()); cleanup = Cleanup::Ksud; }
             "--skip-magisk" => skip_magisk = true,
             "--verify-root" => verify_root = true,
             "--local" => local = true,
@@ -71,11 +74,16 @@ fn run_cli(a: &[String]) {
         i += 1;
     }
     let target = target.unwrap_or_else(|| { eprintln!("{}", USAGE); die("missing -t/--target"); });
+    if let Some(path) = &ksud {
+        if !path.starts_with('/') || path == "/" || path.contains('\n') || path.contains('\r') {
+            die("--ksud requires an absolute device path");
+        }
+    }
     log::init();
     // -t may be a .json file OR a directory / "auto" -> auto-pick the target whose build_incremental
     // matches this build (getprop locally with --local, else via the connected device).
     let t = resolve_target(&target, local, device.as_deref());
-    orchestrate::run(&t, device.as_deref(), cleanup, verify_root, settle_ms, skip_magisk, local);
+    orchestrate::run(&t, device.as_deref(), cleanup, verify_root, settle_ms, skip_magisk, local, ksud.as_deref());
 }
 
 /// Resolve -t to a Target: explicit .json, or a directory/"auto" auto-detected by build_incremental.
