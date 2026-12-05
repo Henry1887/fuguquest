@@ -127,21 +127,26 @@ impl Stager {
 impl Drop for Stager { fn drop(&mut self) { self.stop(); } }
 
 // ---- waiting shell (cred-patched to root, then runs postex.sh) ----
-pub struct WaitShell { serial: String, local: bool, child: Option<Child>, pub pid: Option<i64>, skip: String, mods: String }
+pub struct WaitShell { serial: String, local: bool, child: Option<Child>, pub pid: Option<i64>, skip: String, mods: String, ksud: Option<String> }
 impl WaitShell {
-    pub fn new(serial: &str, local: bool, skip_magisk: bool, carrier_mods: &str) -> WaitShell {
+    pub fn new(serial: &str, local: bool, skip_magisk: bool, carrier_mods: &str, ksud: Option<&str>) -> WaitShell {
         WaitShell { serial: serial.to_string(), local, child: None, pid: None,
-                    skip: if skip_magisk { "1" } else { "0" }.to_string(), mods: carrier_mods.to_string() }
+                    skip: if skip_magisk { "1" } else { "0" }.to_string(), mods: carrier_mods.to_string(), ksud: ksud.map(str::to_string) }
     }
     fn sh1(&self, cmd: &str) -> String {
         if self.local { Command::new("sh").arg("-c").arg(cmd).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default() }
         else { Command::new("adb").args(["-s", &self.serial, "shell", cmd]).output().map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default() }
     }
     pub fn start(&mut self) -> Option<i64> {
-        let _ = self.sh1("rm -f /data/local/tmp/pepid /data/local/tmp/pego /data/local/tmp/postex_done");
+        let _ = self.sh1("rm -f /data/local/tmp/pepid /data/local/tmp/pego /data/local/tmp/postex_done /data/local/tmp/ksud_done");
+        let action = if let Some(path) = &self.ksud {
+            let quoted = format!("'{}'", path.replace('\'', "'\\''"));
+            format!("{} late-load --kmi quest3su > /data/local/tmp/ksud.log 2>&1; echo $? > /data/local/tmp/ksud_done", quoted)
+        } else {
+            format!("SKIP_MAGISK={} CARRIER_MODS='{}' sh /data/local/tmp/postex.sh", self.skip, self.mods)
+        };
         let cmd = format!(
-            "echo $$ > /data/local/tmp/pepid; while [ ! -f /data/local/tmp/pego ]; do sleep 0.2; done; \
-             SKIP_MAGISK={} CARRIER_MODS='{}' sh /data/local/tmp/postex.sh", self.skip, self.mods);
+            "echo $$ > /data/local/tmp/pepid; while [ ! -f /data/local/tmp/pego ]; do sleep 0.2; done; {}", action);
         let child = spawn_shell(self.local, &self.serial, &cmd)?;
         self.child = Some(child);
         for _ in 0..50 {
