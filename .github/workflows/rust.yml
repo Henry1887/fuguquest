@@ -1,0 +1,22 @@
+name: Rust
+
+on:
+  - push
+  - pull_request
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: nttld/setup-ndk@v1.6.0
+    - name: Setup cargo-ndk
+      run: cargo install cargo-ndk
+    - name: Build
+      run: cd rust; cargo ndk -t arm64-v8a -P 34 build -r -v
+    - uses: actions/upload-artifact@v7.0.2
+      with:
+        path: rust/target/aarch64-linux-android/release/fuguquest
