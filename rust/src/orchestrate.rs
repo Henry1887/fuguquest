@@ -245,7 +245,9 @@ pub fn run(t: &Target, device_override: Option<&str>, cleanup: Cleanup, verify_r
             t.hx(&[ik, "stub_gap_off"]) as u64, t.hx(&[ik, "stub_gap_size"]) as usize,
             t.hx(&[ik, "orig_ctor_off"]) as u64, t.hx(&[ik, "init_array_off"]) as u64,
             &[(t.s(&["carrier", "device_path"]), carrier_cur.clone(), carrier_want.clone()),
-              (t.s(&["cfg", "device_path"]), cfg_cur.clone(), cfg_want.clone())]).unwrap_or_else(|e| die(&e));
+              (t.s(&["cfg", "device_path"]), cfg_cur.clone(), cfg_want.clone())],
+            t.bool_or(&["carrier", "hold_loop"], false))
+            .unwrap_or_else(|e| die(&e));
         eva_stub_len = eva_raw.len();
         let (las_raw, las_spec) = build_libas_stub(&t.s(&["property_socket"]), &t.s(&["services", "tracking"]),
             t.hx(&["libandroid_servers", "dump_off"]) as u64, t.hx(&["libandroid_servers", "dump_size"]) as usize).unwrap_or_else(|e| die(&e));
